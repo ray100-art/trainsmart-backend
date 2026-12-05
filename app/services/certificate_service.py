@@ -98,14 +98,16 @@ def issue_certificates(
                 # len > 1 → ambiguous; skip rather than risk wrong recipient
 
             if to_email:
-                def _send(email=to_email, name=p.name, serial=p.certificate_serial):
+                # Bind every per-participant value now: background tasks run after the loop ends
+                def _send(email=to_email, name=p.name, serial=p.certificate_serial,
+                          facility=p.facility, title=s.title, county=s.county):
                     send_certificate_email(
                         to_email=email,
                         full_name=name,
-                        course_title=s.title,
+                        course_title=title,
                         certificate_serial=serial,
-                        county=s.county,
-                        facility=p.facility,
+                        county=county,
+                        facility=facility,
                     )
 
                 if background_tasks:

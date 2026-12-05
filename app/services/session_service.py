@@ -336,6 +336,11 @@ def approve_report(db: Session, session: TrainingSession, reviewed_by: str) -> S
         raise HTTPException(status_code=400, detail="No report has been submitted for this session.")
     if session.report_approval_status == "APPROVED":
         raise HTTPException(status_code=400, detail="Report is already approved.")
+    if session.report_approval_status != "PENDING":
+        raise HTTPException(
+            status_code=400,
+            detail="This report was rejected. The trainer must resubmit it before it can be approved.",
+        )
     session.report_approval_status = "APPROVED"
     session.report_approval_note   = None
     session.report_approved_by     = reviewed_by

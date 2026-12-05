@@ -143,7 +143,8 @@ def assert_training_mutable(session) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot modify training data after certificates have been issued.",
         )
-    if session.report_submitted_at is not None:
+    # A rejected report reopens the data so the trainer can correct it before resubmitting
+    if session.report_submitted_at is not None and session.report_approval_status != "REJECTED":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot modify training data after the report has been submitted.",
