@@ -145,7 +145,7 @@ def send_password_reset_email(
   <p style="margin:0 0 24px;text-align:center;">
     <a href="{esc(reset_url)}" style="display:inline-block;background:#006600;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:700;">Set a new password</a>
   </p>
-  <p style="margin:0;font-size:12px;color:#888;">This link expires in 48 hours. If you did not request a reset, you can ignore this email.</p>
+  <p style="margin:0;font-size:12px;color:#888;">This link expires in 1 hour. If you did not request a reset, you can ignore this email.</p>
 </div>
 </body></html>"""
     return _send_email(to_email, "Reset your TrainSMART password", html)

@@ -10,6 +10,27 @@ from app.models.participant import Participant
 from app.models.training_program import TrainingProgram
 from app.core.cache import stats_cache
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value):
+    """Stop spreadsheet formula injection: text starting with = + - @ is shown as plain text."""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+class _SafeCsvWriter:
+    def __init__(self, buf):
+        self._writer = csv.writer(buf)
+
+    def writerow(self, row):
+        self._writer.writerow([_csv_safe(v) for v in row])
+
+
+def _blank_if_none(value):
+    return "" if value is None else value
+
 
 def _session_filters(county: str | None = None, created_by: str | None = None) -> list:
     filters = []
@@ -156,7 +177,7 @@ def export_sessions_csv(db: Session, county: str | None = None) -> str:
             program_map[pid] = code
 
     buf = io.StringIO()
-    writer = csv.writer(buf)
+    writer = _SafeCsvWriter(buf)
     writer.writerow([
         "Session ID", "Program Code", "Title", "County", "Facility", "Start Date", "End Date",
         "Status", "Approval", "Participants", "Report Status", "Certificates Issued",
@@ -194,7 +215,7 @@ def export_participants_csv(db: Session, county: str | None = None) -> str:
     )
 
     buf = io.StringIO()
-    writer = csv.writer(buf)
+    writer = _SafeCsvWriter(buf)
     writer.writerow([
         "Participant Name", "Cadre", "Facility", "Staff Number", "Attendance",
         "Pre-test", "Post-test", "Certificate Serial", "Session Title", "County",
@@ -203,7 +224,7 @@ def export_participants_csv(db: Session, county: str | None = None) -> str:
     for p, s in rows:
         writer.writerow([
             p.name, p.cadre, p.facility, p.staff_number or "",
-            p.status, p.pre_test_score or "", p.post_test_score or "",
+            p.status, _blank_if_none(p.pre_test_score), _blank_if_none(p.post_test_score),
             p.certificate_serial or "", s.title, s.county,
             s.start_date.isoformat() if s.start_date else "",
             s.end_date.isoformat() if s.end_date else "",

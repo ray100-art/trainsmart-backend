@@ -1,5 +1,6 @@
 import uuid
 import secrets
+import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
@@ -44,7 +45,8 @@ COUNTY_SCOPED_ROLES = frozenset({
 
 _DUMMY_HASH = "$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuQSm0l8AKKqFvpNP1M0SnbLpqu"
 
-SETUP_TOKEN_HOURS = 48
+SETUP_TOKEN_HOURS = 48          # welcome / account-setup links
+RESET_TOKEN_HOURS = 1           # forgot-password links
 
 
 def validate_password_strength(password: str) -> None:
@@ -74,9 +76,15 @@ def _validate_role(role: str) -> None:
         )
 
 
-def _issue_setup_token() -> tuple[str, datetime]:
+def _hash_token(token: str) -> str:
+    """Setup/reset tokens are stored hashed so a database leak can't be used to take over accounts."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _issue_setup_token(hours: int = SETUP_TOKEN_HOURS) -> tuple[str, datetime]:
+    """Return (raw token for the emailed link, expiry). Store only _hash_token(raw)."""
     token = secrets.token_urlsafe(32)
-    expires = datetime.now(timezone.utc) + timedelta(hours=SETUP_TOKEN_HOURS)
+    expires = datetime.now(timezone.utc) + timedelta(hours=hours)
     return token, expires
 
 
@@ -170,7 +178,7 @@ def create_user(
         role=data.role,
         county=normalize_county(data.county),
         staff_number=data.staff_number,
-        setup_token=setup_token,
+        setup_token=_hash_token(setup_token),
         setup_token_expires=setup_expires,
     )
     db.add(user)
@@ -349,7 +357,9 @@ def complete_setup(
     ip_address: str | None = None,
 ) -> dict:
     validate_password_strength(new_password)
-    user = db.query(User).filter(User.setup_token == token).first()
+    if not token:
+        raise HTTPException(status_code=400, detail="Invalid or expired setup link.")
+    user = db.query(User).filter(User.setup_token == _hash_token(token)).first()
     if not user:
         raise HTTPException(status_code=400, detail="Invalid or expired setup link.")
     if user.setup_token_expires:
@@ -469,8 +479,8 @@ def request_password_reset(
         ).first()
 
     if user and user.email:
-        token, expires = _issue_setup_token()
-        user.setup_token = token
+        token, expires = _issue_setup_token(hours=RESET_TOKEN_HOURS)
+        user.setup_token = _hash_token(token)
         user.setup_token_expires = expires
         log_action(db, user_id=user.id, action="REQUEST_PASSWORD_RESET",
                    entity_type="user", entity_id=user.id, ip_address=ip_address)
