@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class FacilityCreate(BaseModel):
@@ -25,8 +25,7 @@ class FacilityOut(BaseModel):
     facility_type: Optional[str] = None
     is_active: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SponsorCreate(BaseModel):
@@ -49,5 +48,4 @@ class SponsorOut(BaseModel):
     description: Optional[str] = None
     is_active: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

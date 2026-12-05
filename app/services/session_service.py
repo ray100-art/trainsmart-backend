@@ -201,6 +201,12 @@ def update_session(
             detail="Cannot edit a session after certificates have been issued.",
         )
 
+    if session.report_submitted_at is not None and session.report_approval_status != "REJECTED":
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot edit session details once the training report has been submitted.",
+        )
+
     updates = data.model_dump(exclude_none=True)
 
     new_start = updates.get("start_date", session.start_date)
@@ -226,12 +232,14 @@ def update_session(
         setattr(session, field, value)
 
     material_change = bool(updates.keys() & _APPROVAL_SENSITIVE_FIELDS)
-    if material_change and session.approval_status == "APPROVED" and not session.certificates_issued:
+    resubmitted = session.approval_status == "REJECTED"
+    if resubmitted or (material_change and session.approval_status == "APPROVED"):
+        # Edited after rejection (or materially changed after approval): back to the county for review
         session.approval_status = "PENDING"
         session.approval_note = None
         session.approved_by = None
 
-    log_action(db, user_id=user_id, action="UPDATE_SESSION",
+    log_action(db, user_id=user_id, action="RESUBMIT_SESSION" if resubmitted else "UPDATE_SESSION",
                entity_type="session", entity_id=session.id,
                detail=", ".join(updates.keys()) if updates else None)
     db.commit()

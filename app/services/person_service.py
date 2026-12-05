@@ -34,14 +34,17 @@ def list_people(
             exact = query.filter(Person.national_id == digits).all()
             if exact:
                 return exact, len(exact)
-        like = f"%{term}%"
-        query = query.filter(
-            (Person.national_id.ilike(like))
-            | (Person.first_name.ilike(like))
-            | (Person.last_name.ilike(like))
-            | (Person.facility.ilike(like))
-            | (Person.qualification.ilike(like))
-        )
+        # Every word must match some field, so "Jane Wanjiku" finds first + last name
+        for word in term.split()[:6]:
+            like = f"%{word}%"
+            query = query.filter(
+                (Person.national_id.ilike(like))
+                | (Person.first_name.ilike(like))
+                | (Person.middle_name.ilike(like))
+                | (Person.last_name.ilike(like))
+                | (Person.facility.ilike(like))
+                | (Person.qualification.ilike(like))
+            )
     total = query.count()
     items = query.order_by(Person.last_name, Person.first_name).offset(skip).limit(limit).all()
     return items, total
@@ -90,9 +93,12 @@ def update_person(
     updates = data.model_dump(exclude_none=True)
     if "county" in updates:
         updates["county"] = normalize_county(updates["county"])
+    required = {"first_name", "last_name", "qualification", "facility", "county"}
     for field, value in updates.items():
         if isinstance(value, str):
             value = value.strip() or None
+        if value is None and field in required:
+            raise HTTPException(status_code=400, detail=f"{field.replace('_', ' ').capitalize()} cannot be blank.")
         setattr(person, field, value)
     log_action(db, user_id=updated_by, action="UPDATE_PERSON",
                entity_type="person", entity_id=person.id)

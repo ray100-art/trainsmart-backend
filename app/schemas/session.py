@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, ConfigDict
 from typing import Optional, Literal
 from datetime import date
 
@@ -55,6 +55,7 @@ class RejectReportRequest(BaseModel):
 class SessionOut(BaseModel):
     id: str
     title: str
+    created_by: Optional[str] = None
     program_id: Optional[str] = None
     program_code: Optional[str] = None
     program_name: Optional[str] = None
@@ -85,8 +86,7 @@ class SessionOut(BaseModel):
     participants: list[ParticipantOut] = []
     trainers: list[TrainerOut] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SessionSummary(BaseModel):
@@ -117,5 +117,4 @@ class SessionSummary(BaseModel):
     certificates_issued: bool
     certificates_signed: bool = False
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

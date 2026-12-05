@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 from typing import Optional, Literal
 
 
@@ -46,5 +46,4 @@ class ParticipantOut(BaseModel):
     post_test_score: Optional[float] = None
     certificate_serial: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

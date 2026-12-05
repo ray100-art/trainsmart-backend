@@ -2,6 +2,7 @@ import csv
 import io
 import uuid
 
+from app.lib.csv_reader import normalized_dict_reader
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -29,11 +30,11 @@ def bulk_import_participants_csv(
     added_by: str | None = None,
     max_rows: int = 500,
 ) -> dict:
-    reader = csv.DictReader(io.StringIO(csv_text))
+    reader = normalized_dict_reader(csv_text)
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="CSV file is empty or has no header row.")
 
-    headers = {h.strip().lower() for h in reader.fieldnames}
+    headers = set(reader.fieldnames)
     required = {"name", "cadre", "facility"}
     missing = required - headers
     if missing:
@@ -47,6 +48,16 @@ def bulk_import_participants_csv(
     rows = list(reader)
     if len(rows) > max_rows:
         raise HTTPException(status_code=400, detail=f"CSV exceeds maximum of {max_rows} rows per import.")
+
+    # Uploading the same file twice must not enrol everyone twice
+    def _key(name: str, facility: str) -> tuple[str, str]:
+        return (" ".join(name.lower().split()), " ".join(facility.lower().split()))
+
+    existing = db.query(Participant.name, Participant.facility, Participant.staff_number).filter(
+        Participant.session_id == session.id
+    ).all()
+    seen_names = {_key(n or "", f or "") for n, f, _ in existing}
+    seen_staff = {sn.strip().lower() for _, _, sn in existing if sn}
 
     for row_num, row in enumerate(rows, start=2):
         try:
@@ -63,6 +74,13 @@ def bulk_import_participants_csv(
             staff_number = (row.get("staff_number") or "").strip() or None
             pre_score = _parse_optional_float(row.get("pre_test_score"))
             post_score = _parse_optional_float(row.get("post_test_score"))
+
+            key = _key(name, facility)
+            if key in seen_names or (staff_number and staff_number.lower() in seen_staff):
+                raise ValueError(f"{name} is already in this session (skipped)")
+            seen_names.add(key)
+            if staff_number:
+                seen_staff.add(staff_number.lower())
 
             p = Participant(
                 id=str(uuid.uuid4()),

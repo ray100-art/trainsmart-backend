@@ -1,5 +1,5 @@
 import re
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, ConfigDict
 from typing import Optional
 
 _USERNAME_RE = re.compile(r'^[a-z0-9][a-z0-9_.\-]*[a-z0-9]$')
@@ -92,5 +92,4 @@ class UserOut(BaseModel):
     is_active: bool
     mfa_enabled: bool = False
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

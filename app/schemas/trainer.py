@@ -1,5 +1,5 @@
 import re
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 _PHONE_STRIP_RE = re.compile(r'[\s\-\(\)]')
 _PHONE_VALID_RE = re.compile(r'^\+?[0-9]{7,15}$')
@@ -25,5 +25,4 @@ class TrainerOut(BaseModel):
     cadre: str
     phone: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

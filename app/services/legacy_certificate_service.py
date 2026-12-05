@@ -1,6 +1,7 @@
 import csv
 import io
 import uuid
+from app.lib.csv_reader import normalized_dict_reader
 from datetime import date, datetime
 
 from fastapi import HTTPException
@@ -68,12 +69,14 @@ def find_legacy_certificate(
     return q.first()
 
 
-def import_legacy_csv(db: Session, csv_text: str, *, skip_duplicates: bool = True) -> dict:
-    reader = csv.DictReader(io.StringIO(csv_text))
+def import_legacy_csv(
+    db: Session, csv_text: str, *, skip_duplicates: bool = True, imported_by: str | None = None,
+) -> dict:
+    reader = normalized_dict_reader(csv_text)
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="CSV file is empty or has no header row.")
 
-    headers = {h.strip().lower() for h in reader.fieldnames}
+    headers = set(reader.fieldnames)
     required = {"serial", "participant_name", "cadre", "facility", "course", "county", "era"}
     missing = required - headers
     if missing:
@@ -85,12 +88,18 @@ def import_legacy_csv(db: Session, csv_text: str, *, skip_duplicates: bool = Tru
     imported = 0
     skipped = 0
     errors: list[dict] = []
+    seen_serials: set[str] = set()
 
     for row_num, row in enumerate(reader, start=2):
         try:
             serial = (row.get("serial") or "").strip().upper()
             if not serial:
                 raise ValueError("serial is required")
+            if serial in seen_serials:
+                if skip_duplicates:
+                    skipped += 1
+                    continue
+                raise ValueError(f"serial appears more than once in this file: {serial}")
 
             existing = db.query(LegacyCertificate).filter(LegacyCertificate.serial == serial).first()
             if existing:
@@ -131,11 +140,16 @@ def import_legacy_csv(db: Session, csv_text: str, *, skip_duplicates: bool = Tru
                 raise ValueError("participant_name, cadre, facility, course, and county are required")
 
             db.add(cert)
+            seen_serials.add(serial)
             imported += 1
         except Exception as e:
             errors.append({"row": row_num, "message": str(e)})
 
     if imported:
+        from app.services.audit_service import log_action
+        log_action(db, user_id=imported_by, action="IMPORT_LEGACY_CERTIFICATES",
+                   entity_type="legacy_certificate", entity_id=None,
+                   detail=f"{imported} imported, {skipped} skipped, {len(errors)} error(s)")
         db.commit()
     else:
         db.rollback()

@@ -105,4 +105,4 @@ def import_legacy_certificates(
         raise HTTPException(status_code=400, detail="Upload a .csv file.")
 
     text = read_upload_text(file)
-    return import_legacy_csv(db, text, skip_duplicates=skip_duplicates)
+    return import_legacy_csv(db, text, skip_duplicates=skip_duplicates, imported_by=current_user.id)

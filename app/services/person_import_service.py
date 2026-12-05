@@ -2,6 +2,7 @@ import csv
 import io
 import uuid
 
+from app.lib.csv_reader import normalized_dict_reader
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -27,11 +28,11 @@ def bulk_import_people_csv(
     force_county: str | None = None,
     max_rows: int = 2000,
 ) -> dict:
-    reader = csv.DictReader(io.StringIO(csv_text))
+    reader = normalized_dict_reader(csv_text)
     if not reader.fieldnames:
         raise HTTPException(status_code=400, detail="CSV file is empty or has no header row.")
 
-    headers = {h.strip().lower() for h in reader.fieldnames}
+    headers = set(reader.fieldnames)
     required = {"national_id", "first_name", "last_name", "gender", "qualification", "facility", "county"}
     missing = required - headers
     if missing:

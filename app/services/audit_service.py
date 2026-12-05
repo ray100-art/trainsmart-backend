@@ -2,6 +2,10 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.models.audit_log import AuditLog
+from app.core.cache import stats_cache
+
+# Read-only events that don't change any dashboard figure
+_NO_DATA_CHANGE = frozenset({"LOGIN", "LOGIN_FAILED", "LOGOUT", "REQUEST_PASSWORD_RESET"})
 
 
 def log_action(
@@ -25,3 +29,6 @@ def log_action(
     )
     db.add(entry)
     db.flush()
+    # Every data change is audited, so this keeps dashboard counts from lagging up to a minute
+    if action not in _NO_DATA_CHANGE:
+        stats_cache.clear()

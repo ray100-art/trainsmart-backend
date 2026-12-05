@@ -197,3 +197,40 @@ def test_cannot_delete_session_after_certificates(client):
     res = client.delete(f"/api/v1/sessions/{sid}", headers=trainer_h)
     assert res.status_code == 400
     assert "certificates" in res.json()["detail"].lower()
+
+
+def test_rejected_session_edit_resubmits_for_approval(client):
+    from tests.conftest import get_token
+    trainer_h = {"Authorization": f"Bearer {get_token(client, 'trainer1', 'Trainer1234!')}"}
+    county_h = {"Authorization": f"Bearer {get_token(client, 'county1', 'County1234!')}"}
+    res = client.post("/api/v1/sessions", json={
+        "title": "Needs Fixing", "county": "Nairobi", "facility": "KNH",
+        "start_date": "2026-06-01", "end_date": "2026-06-05",
+    }, headers=trainer_h)
+    sid = res.json()["id"]
+    assert res.json()["created_by"]
+
+    res = client.patch(f"/api/v1/sessions/{sid}/reject", json={"note": "Wrong venue"}, headers=county_h)
+    assert res.json()["approval_status"] == "REJECTED"
+
+    res = client.patch(f"/api/v1/sessions/{sid}", json={"venue": "KNH Hall B"}, headers=trainer_h)
+    assert res.status_code == 200, res.json()
+    assert res.json()["approval_status"] == "PENDING"
+    assert res.json()["approval_note"] is None
+
+    res = client.patch(f"/api/v1/sessions/{sid}/approve", headers=county_h)
+    assert res.status_code == 200
+
+
+def test_session_details_locked_after_report_submitted(client):
+    from tests.conftest import get_token
+    trainer_h = {"Authorization": f"Bearer {get_token(client, 'trainer1', 'Trainer1234!')}"}
+    county_h = {"Authorization": f"Bearer {get_token(client, 'county1', 'County1234!')}"}
+    sid = client.post("/api/v1/sessions", json={
+        "title": "Locked", "county": "Nairobi", "facility": "KNH",
+        "start_date": "2026-06-01", "end_date": "2026-06-05",
+    }, headers=trainer_h).json()["id"]
+    client.patch(f"/api/v1/sessions/{sid}/approve", headers=county_h)
+    client.patch(f"/api/v1/sessions/{sid}/report", json={"summary": "Done."}, headers=trainer_h)
+    res = client.patch(f"/api/v1/sessions/{sid}", json={"title": "Changed title"}, headers=trainer_h)
+    assert res.status_code == 400
