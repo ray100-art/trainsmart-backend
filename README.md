@@ -4,12 +4,12 @@ FastAPI + PostgreSQL API for **TrainSMART**, a national registry for healthcare-
 Kenya: training sessions, participants, attendance and scores, a certificate approval pipeline,
 and public certificate verification.
 
-> **Status:** independently designed and built by [Brian Ndung'u](https://github.com/ray100-art) as a
+> **Status:** independently designed and built by [Brian Ndung'u](https://github.com/briandungu) as a
 > proposed replacement for NASCOP's legacy TrainSMART registry. It is **not** an official Ministry of
 > Health deployment. The live instance is a demo.
 
 **Live demo:** [trainsmart-fronted.vercel.app](https://trainsmart-fronted.vercel.app) ·
-**Frontend:** [ray100-art/trainsmart-fronted](https://github.com/ray100-art/trainsmart-fronted)
+**Frontend:** [briandungu/trainsmart-fronted](https://github.com/briandungu/trainsmart-fronted)
 
 `Python 3.12` `FastAPI` `SQLAlchemy 2` `PostgreSQL` `Alembic` `Pydantic v2` `pytest` `GitHub Actions` `Docker` `Nginx`
 
