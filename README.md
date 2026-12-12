@@ -9,7 +9,7 @@ and public certificate verification.
 > Health deployment. The live instance is a demo.
 
 **Live demo:** [trainsmart-fronted.vercel.app](https://trainsmart-fronted.vercel.app) ·
-**Frontend:** [briandungu/trainsmart-fronted](https://github.com/briandungu/trainsmart-fronted)
+**Frontend:** [briandungu/trainsmart-frontend](https://github.com/briandungu/trainsmart-frontend)
 
 `Python 3.12` `FastAPI` `SQLAlchemy 2` `PostgreSQL` `Alembic` `Pydantic v2` `pytest` `GitHub Actions` `Docker` `Nginx`
 
